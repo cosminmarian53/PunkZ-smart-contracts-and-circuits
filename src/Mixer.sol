@@ -24,7 +24,7 @@ contract Mixer {
         if (msg.value != DENOMINATION) {
             revert Mixer__InvalidDepositAmount(msg.value, DENOMINATION);
         }
-        // add the commitment to the Merkle tree
+        // add the commitment to the on-chain incremental Merkle tree
     }
     /// @notice Withdraw Ether from the mixer
     /// @param _proof The zero-knowledge proof to validate  that the user has withdrawal rights
