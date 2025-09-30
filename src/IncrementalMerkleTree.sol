@@ -1,19 +1,26 @@
 //SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
+import {Poseidon2, Field} from "@poseidon/src/Poseidon2.sol";
+
 contract IncrementalMerkleTree {
     uint256 public constant FIELD_SIZE = 21888242871839275222246405745257275088548364400416034343698204186575808495617;
     // the "zero" element is the default value for the Merkle tree, it is used to fill in empty nodes keccak256("punkz") % FIELD_SIZE
     bytes32 public constant ZERO_ELEMENT = bytes32(0x0d823319708ab99ec915efd4f7e03d11ca1790918e8f04cd14100aceca2aa9ff);
+    Poseidon2 public immutable i_hasher;
     uint32 public immutable i_depth;
     bytes32 public s_root;
+
+    uint32 public s_nextLeafIndex = 0; // the index of the next leaf to be inserted
+    mapping(uint32 => bytes32) public s_cachedSubtrees; // mapping of subtree roots at each level
     // Custom errors for depth validation
 
     error IncrementalMerkleTree_DepthShouldBeGreaterThanZero();
     error IncrementalMerkleTree_DepthShouldBeLessThan32();
     error IncrementalMerkleTree_LevelOutOfBounds();
+    error IncrementalMerkleTree_MerkleTreeFull();
 
-    constructor(uint32 _depth) {
+    constructor(uint32 _depth, Poseidon2 _hasher) {
         // Validation 1: Depth must be greater than 0
         if (_depth == 0) {
             revert IncrementalMerkleTree_DepthShouldBeGreaterThanZero();
@@ -25,13 +32,46 @@ contract IncrementalMerkleTree {
         }
 
         i_depth = _depth;
-
+        i_hasher = _hasher;
         // Further initialization logic for the tree will follow here.
         //s_root=zeros(_depth);
     }
 
-    function _insert(bytes32 _leaf) internal {
-        // ... (insertion logic)
+    function _insert(bytes32 _leaf) internal returns (uint32) {
+        // add the leaf to the incremental merkle tree
+        uint32 index = s_nextLeafIndex;
+        if (index == 2 ** i_depth) {
+            revert IncrementalMerkleTree_MerkleTreeFull();
+        }
+        //check the index of the leaf is within the depth of the tree
+        // check index parity
+        // if even, the leaf is on the left
+        // store the result as a cached subtree
+        // if odd, the leaf is on the right
+        //do this all the way up the tree
+        uint32 currentIndex = index;
+        bytes32 currentHash = _leaf;
+        bytes32 left;
+        bytes32 right;
+        for (uint32 i = 0; i < i_depth; i++) {
+            if (index % 2 == 0) {
+                //left
+                left = currentHash;
+                right = zeros(i);
+                s_cachedSubtrees[i] = currentHash;
+            } else {
+                //right
+                left = s_cachedSubtrees[i];
+                right = currentHash;
+            }
+            bytes32 currentHash = Field.toBytes32(i_hasher.hash_2(Field.toField(left), Field.toField(right)));
+            currentIndex = currentIndex / 2;
+        }
+        //store the root in storage
+        s_root = currentHash;
+        //increment the next leaf index
+        s_nextLeafIndex = index + 1;
+        return index;
     }
 
     function zeros(uint32 i) public view returns (bytes32) {
