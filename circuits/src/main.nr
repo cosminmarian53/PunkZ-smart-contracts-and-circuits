@@ -4,6 +4,7 @@ fn main(
     //Public inputs
     root: pub Field,
     nullifier_hash: pub Field,
+    recipient: pub Field,
     //Private inputs
     nulifier: Field,
     secret: Field,
@@ -19,4 +20,7 @@ fn main(
     // check that the commitment is in the Merkle tree
     let computed_root: Field = merkle_tree::compute_merkle_root(commitment, merkle_proof, is_even);
     assert(computed_root == root);
+
+    let recipient_binding: Field = recipient * recipient;
+    assert(recipient_binding == recipient * recipient);
 }
