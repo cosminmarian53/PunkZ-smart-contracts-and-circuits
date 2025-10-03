@@ -9,7 +9,9 @@ contract IncrementalMerkleTree {
     bytes32 public constant ZERO_ELEMENT = bytes32(0x0d823319708ab99ec915efd4f7e03d11ca1790918e8f04cd14100aceca2aa9ff);
     Poseidon2 public immutable i_hasher;
     uint32 public immutable i_depth;
-    bytes32 public s_root;
+    mapping(uint32 => bytes32) public s_root;
+    uint32 public constant ROOT_HISTORY_SIZE = 30;
+    uint32 public s_currentRootIndex = 0;
 
     uint32 public s_nextLeafIndex = 0; // the index of the next leaf to be inserted
     mapping(uint32 => bytes32) public s_cachedSubtrees; // mapping of subtree roots at each level
@@ -34,7 +36,7 @@ contract IncrementalMerkleTree {
         i_depth = _depth;
         i_hasher = _hasher;
         // Further initialization logic for the tree will follow here.
-        //s_root=zeros(_depth);
+        s_root[0] = zeros(_depth);
     }
 
     function _insert(bytes32 _leaf) internal returns (uint32) {
@@ -64,17 +66,38 @@ contract IncrementalMerkleTree {
                 left = s_cachedSubtrees[i];
                 right = currentHash;
             }
-            bytes32 currentHash = Field.toBytes32(i_hasher.hash_2(Field.toField(left), Field.toField(right)));
+            currentHash = Field.toBytes32(i_hasher.hash_2(Field.toField(left), Field.toField(right)));
             currentIndex = currentIndex / 2;
         }
         //store the root in storage
-        s_root = currentHash;
+        uint32 newRootIndex = (s_currentRootIndex + 1) % ROOT_HISTORY_SIZE;
+        s_currentRootIndex = newRootIndex;
+        s_root[newRootIndex] = currentHash;
         //increment the next leaf index
         s_nextLeafIndex = index + 1;
         return index;
     }
 
-    function zeros(uint32 i) public view returns (bytes32) {
+    function _isKnownRoot(bytes32 _root) internal view returns (bool) {
+        if (_root == bytes32(0)) {
+            return false;
+        }
+        uint32 _currentRootIndex = s_currentRootIndex;
+        uint32 counter = _currentRootIndex;
+        //check if the root is in the history of roots
+        do {
+            if (s_root[counter] == _root) {
+                return true;
+            }
+            if (counter == 0) {
+                counter = ROOT_HISTORY_SIZE;
+            }
+            counter--;
+        } while (counter != _currentRootIndex);
+        return false;
+    }
+
+    function zeros(uint32 i) public pure returns (bytes32) {
         if (i == 0) return ZERO_ELEMENT;
         else if (i == 1) return bytes32(0x0c349720f0f33bd3371e99f124177cc0ad58608c9af408f6d1f9f891959a6c10);
         else if (i == 2) return bytes32(0x07a1011621f2fe8c6dcb1fea094cb11872f95008de85169ea5027d7248a9cd02);

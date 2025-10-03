@@ -4,13 +4,13 @@ pragma solidity ^0.8.24;
 import {Poseidon2, Field} from "@poseidon/src/Poseidon2.sol";
 
 import {IncrementalMerkleTree} from "./IncrementalMerkleTree.sol";
-//import {IVerifier} from "./Verifier.sol";
+import {IVerifier} from "./Verifier.sol";
 
 contract Mixer is IncrementalMerkleTree {
     /*//////////////////////////////////////////////////////////////
                                 VARIABLES
     //////////////////////////////////////////////////////////////*/
-    //IVerifier public immutable i_verifier;
+    IVerifier public immutable i_verifier;
     mapping(bytes32 => bool) public s_commitments; // to prevent double spending
     mapping(bytes32 => bool) public s_nullifierHashes; // to prevent double spending
     uint256 public constant DENOMINATION = 0.1 ether; // fixed amount to be deposited and withdrawn
@@ -21,19 +21,20 @@ contract Mixer is IncrementalMerkleTree {
     error Mixer__CommitmentAlreadyExists();
     error Mixer__InvalidDepositAmount(uint256 sent, uint256 required);
     error Mixer__UnknownRoot(bytes32 root);
-
+    error Mixer__InvalidProof();
     /*//////////////////////////////////////////////////////////////
                                  EVENTS
     //////////////////////////////////////////////////////////////*/
-    event Deposit(bytes32 indexed commitment, uint32 leafIndex, uint256 timestamp);
 
+    event Deposit(bytes32 indexed commitment, uint32 leafIndex, uint256 timestamp);
+    event Withdrawal(address indexed recipient, bytes32 indexed nullifierHash);
     /*//////////////////////////////////////////////////////////////
                                CONSTRUCTOR
     //////////////////////////////////////////////////////////////*/
-    constructor( /*IVerifier _verifier*/ uint32 _merkleTreeDepth, Poseidon2 _hasher)
+    constructor(IVerifier _verifier, uint32 _merkleTreeDepth, Poseidon2 _hasher)
         IncrementalMerkleTree(_merkleTreeDepth, _hasher)
     {
-        //i_verifier = _verifier;
+        i_verifier = _verifier;
     }
     /*//////////////////////////////////////////////////////////////
                                 FUNCTIONS
@@ -59,16 +60,27 @@ contract Mixer is IncrementalMerkleTree {
     /// @notice Withdraw Ether from the mixer
     /// @param _proof The zero-knowledge proof to validate  that the user has withdrawal rights
 
-    function withdraw(bytes memory _proof, bytes32 _root,bytes32 _nullifierHash) external {
+    function withdraw(bytes memory _proof, bytes32 _root, bytes32 _nullifierHash, address _recipient) external {
         //check that the root that was used in the proof matches the root on chain
-        if (_root != s_root) {
+        if (!_isKnownRoot(_root)) {
             revert Mixer__UnknownRoot(_root);
         }
         // verify the proof
         // check that the nullifier has not been used before
-        // mark the nullifier as 
+        // mark the nullifier as
         s_nullifierHashes[_nullifierHash] = true;
         // send the fixed amount of Ether to the recipient
+        bytes32[] memory publicInputs = new bytes32[](3);
+        publicInputs[0] = _root;
+        publicInputs[1] = _nullifierHash;
+        publicInputs[2] = bytes32(uint256(uint160(_recipient)));
+        if (i_verifier.verify(_proof, publicInputs)) {
+            revert Mixer__InvalidProof();
+        }
+        (bool success,) = payable(_recipient).call{value: DENOMINATION}("");
+        require(success, "Transfer failed.");
+
+        emit Withdrawal(_recipient, _nullifierHash);
     }
 
     receive() external payable {}
