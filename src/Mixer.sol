@@ -74,7 +74,7 @@ contract Mixer is IncrementalMerkleTree {
         publicInputs[0] = _root;
         publicInputs[1] = _nullifierHash;
         publicInputs[2] = bytes32(uint256(uint160(_recipient)));
-        if (i_verifier.verify(_proof, publicInputs)) {
+        if (!i_verifier.verify(_proof, publicInputs)) {
             revert Mixer__InvalidProof();
         }
         (bool success,) = payable(_recipient).call{value: DENOMINATION}("");
