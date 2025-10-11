@@ -96,6 +96,10 @@ contract ERC20MixerTest is Test {
         mixer.withdraw(_proof, _publicInputs[0], _publicInputs[1], payable(attacker));
     }
 
+    function testRevertIfDenominationIsNotCorrectlySet() public {
+        vm.expectRevert();
+        new ERC20Mixer(verifier, 20, hasher, 0.5 ether, address(mockDAI));
+    }
     /* ////////////////////////////////////////////////////////////////
                             HELPER FUNCTIONS
     //////////////////////////////////////////////////////////////*/

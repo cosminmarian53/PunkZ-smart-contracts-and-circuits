@@ -84,7 +84,17 @@ contract MixerTest is Test {
         mixer.withdraw(_proof, _publicInputs[0], _publicInputs[1], payable(attacker_address));
     }
 
-    
+    function testDenominationRevertsIfSetWithIncorrectValues() public {
+        vm.expectRevert();
+        new Mixer(verifier, 20, hasher, 0.2 ether);
+        vm.expectRevert();
+        new Mixer(verifier, 20, hasher, 5 ether);
+        vm.expectRevert();
+        new Mixer(verifier, 20, hasher, 50 ether);
+        vm.expectRevert();
+        new Mixer(verifier, 20, hasher, 200 ether);
+    }
+
     /*//////////////////////////////////////////////////////////////
                             HELPER FUNCTIONS
     //////////////////////////////////////////////////////////////*/

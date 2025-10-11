@@ -36,6 +36,7 @@ contract ERC20Mixer is IncrementalMerkleTree, ReentrancyGuard {
     error ERC20Mixer__UnknownRoot(bytes32 root);
     error ERC20Mixer__InvalidProof();
     error ERC20Mixer__TransferFailed();
+    error ERC20Mixer__InvalidDenomination(uint256 denomination, uint256 required);
     /*//////////////////////////////////////////////////////////////
                                  EVENTS
     //////////////////////////////////////////////////////////////*/
@@ -50,6 +51,10 @@ contract ERC20Mixer is IncrementalMerkleTree, ReentrancyGuard {
         IncrementalMerkleTree(_merkleTreeDepth, _hasher)
     {
         i_verifier = _verifier;
+        //denomination checks. It should only allow 4 values: 0.1, 1, 10, 100 tokens with 18 decimals
+        if (_denomination != 0.1 ether && _denomination != 1 ether && _denomination != 10 ether && _denomination != 100 ether) {
+            revert ERC20Mixer__InvalidDenomination(_denomination, 0.1 ether);
+        }
         i_denomination = _denomination;
         i_token = IERC20(_token);
     }
@@ -104,7 +109,7 @@ contract ERC20Mixer is IncrementalMerkleTree, ReentrancyGuard {
         if (!i_verifier.verify(_proof, publicInputs)) {
             revert ERC20Mixer__InvalidProof();
         }
-        
+
         i_token.safeTransfer(_recipient, i_denomination);
         emit Withdrawal(_recipient, _nullifierHash);
     }

@@ -31,6 +31,7 @@ contract Mixer is IncrementalMerkleTree, ReentrancyGuard {
     error Mixer__InvalidDepositAmount(uint256 sent, uint256 required);
     error Mixer__UnknownRoot(bytes32 root);
     error Mixer__InvalidProof();
+    error Mixer__InvalidDenomination(uint256 denomination, uint256 required);
     /*//////////////////////////////////////////////////////////////
                                  EVENTS
     //////////////////////////////////////////////////////////////*/
@@ -45,6 +46,10 @@ contract Mixer is IncrementalMerkleTree, ReentrancyGuard {
         IncrementalMerkleTree(_merkleTreeDepth, _hasher)
     {
         i_verifier = _verifier;
+        //_denomination should only allow 4 values: 0.1, 1, 10, 100 ether
+        if (_denomination != 0.1 ether && _denomination != 1 ether && _denomination != 10 ether && _denomination != 100 ether) {
+            revert Mixer__InvalidDenomination(_denomination, 0.1 ether);
+        }
         i_denomination = _denomination;
     }
     /*//////////////////////////////////////////////////////////////
