@@ -1,3 +1,11 @@
+/**
+ * @title Incremental Merkle Tree
+ * @notice This contract implements an incremental Merkle tree using Poseidon2 hashing.
+ * @dev The original design and cryptographic structure are inspired by Tornado Cash:
+ * https://github.com/tornadocash/tornado-core
+ * @author Cosmin Marian
+ * @notice Do not deploy this contract to mainnet or use for handling real funds.
+ */
 //SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
@@ -39,6 +47,9 @@ contract IncrementalMerkleTree {
         s_root[0] = zeros(_depth);
     }
 
+    /// @notice Inserts a leaf into the incremental Merkle tree
+    /// @param _leaf The leaf to insert, which is a Poseidon hash of the nullifier and secret
+    /// @return The index of the leaf that was inserted
     function _insert(bytes32 _leaf) internal returns (uint32) {
         // add the leaf to the incremental merkle tree
         uint32 index = s_nextLeafIndex;
@@ -77,6 +88,9 @@ contract IncrementalMerkleTree {
         s_nextLeafIndex = index + 1;
         return index;
     }
+    /// @notice Returns whether the root is a valid historical root of the Incremental Merkle tree
+    /// @param _root The root to check
+    /// @return True if the root is known, false otherwise
 
     function _isKnownRoot(bytes32 _root) internal view returns (bool) {
         if (_root == bytes32(0)) {
@@ -96,7 +110,9 @@ contract IncrementalMerkleTree {
         } while (counter != _currentRootIndex);
         return false;
     }
-
+    /// @notice Returns the root of a subtree at the given depth
+    /// @param i The depth of the subtree root to return
+    /// @return The root of the given subtree
     function zeros(uint256 i) public pure returns (bytes32) {
         if (i == 0) return bytes32(0x0d823319708ab99ec915efd4f7e03d11ca1790918e8f04cd14100aceca2aa9ff);
         else if (i == 1) return bytes32(0x170a9598425eb05eb8dc06986c6afc717811e874326a79576c02d338bdf14f13);

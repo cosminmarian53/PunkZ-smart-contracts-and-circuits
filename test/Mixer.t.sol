@@ -16,8 +16,11 @@ contract MixerTest is Test {
     function setUp() public {
         verifier = new HonkVerifier();
         hasher = new Poseidon2();
-        mixer = new Mixer(verifier, 20, hasher);
+        mixer = new Mixer(verifier, 20, hasher, 0.1 ether);
     }
+    /*//////////////////////////////////////////////////////////////
+                                  TESTS
+    //////////////////////////////////////////////////////////////*/
 
     function testMakeDepost() public {
         // Create a commitment by calling the external script
@@ -29,17 +32,17 @@ contract MixerTest is Test {
         // Example usage (commented out for this lesson's focus)
         vm.expectEmit(true, false, false, true);
         emit Mixer.Deposit(_commitment, 0, block.timestamp);
-        mixer.deposit{value: mixer.DENOMINATION()}(_commitment);
+        mixer.deposit{value: mixer.i_denomination()}(_commitment);
     }
 
-     function testMakeWithdrawal() public {
+    function testMakeWithdrawal() public {
         // make a deposit
         (bytes32 _commitment, bytes32 _nullifier, bytes32 _secret) = _getCommitment();
         console.log("Commitment: ");
         console.logBytes32(_commitment);
         vm.expectEmit(true, false, false, true);
         emit Mixer.Deposit(_commitment, 0, block.timestamp);
-        mixer.deposit{value: mixer.DENOMINATION()}(_commitment);
+        mixer.deposit{value: mixer.i_denomination()}(_commitment);
 
         bytes32[] memory leaves = new bytes32[](1);
         leaves[0] = _commitment;
@@ -48,15 +51,44 @@ contract MixerTest is Test {
         assertTrue(verifier.verify(_proof, _publicInputs));
         // make a withdrawal
         assertEq(recipient.balance, 0);
-        assertEq(address(mixer).balance, mixer.DENOMINATION());
+        assertEq(address(mixer).balance, mixer.i_denomination());
         mixer.withdraw(_proof, _publicInputs[0], _publicInputs[1], payable(address(uint160(uint256(_publicInputs[2])))));
-        assertEq(recipient.balance, mixer.DENOMINATION());
+        assertEq(recipient.balance, mixer.i_denomination());
         assertEq(address(mixer).balance, 0);
     }
 
+    function testAnotherAddressSendProof() public {
+        // 1. Make a deposit (by the original user/sender)
+        (bytes32 _commitment, bytes32 _nullifier, bytes32 _secret) = _getCommitment();
+        // For brevity, console logs and event emission are omitted here
+        mixer.deposit{value: mixer.i_denomination()}(_commitment);
+
+        // 2. Create a proof (for the original recipient)
+        bytes32[] memory leaves = new bytes32[](1);
+        leaves[0] = _commitment;
+        // 'recipient' here is the original intended recipient (e.g., user.address)
+        // for whom the proof is generated.
+        (bytes memory _proof, bytes32[] memory _publicInputs) = _getProof(_nullifier, _secret, recipient, leaves);
+
+        // Optional: Verify the proof is initially valid against its own public inputs
+        assertTrue(verifier.verify(_proof, _publicInputs));
+
+        // 3. Make a withdrawal - Attacker tries to use the proof for their own address
+        address attacker_address = makeAddr("attacker"); // Create a new attacker address
+        vm.prank(attacker_address); // Simulate the call coming from the attacker
+
+        // Expect the withdrawal to revert
+        // _publicInputs[0] is root, _publicInputs[1] is nullifierHash
+        // The last argument is the recipient address for the withdrawal
+        vm.expectRevert(); // General revert expectation
+        mixer.withdraw(_proof, _publicInputs[0], _publicInputs[1], payable(attacker_address));
+    }
+
+    
     /*//////////////////////////////////////////////////////////////
                             HELPER FUNCTIONS
     //////////////////////////////////////////////////////////////*/
+
     function _getCommitment() internal returns (bytes32 _commitment, bytes32 _nullifier, bytes32 _secret) {
         string[] memory inputs = new string[](3);
         inputs[0] = "npx";
